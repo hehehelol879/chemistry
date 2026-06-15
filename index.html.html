@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chemistry Wordle</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    background: #f5f4ef;
+    color: #2c2c2a;
+    margin: 0;
+    padding: 2rem 1rem;
+    display: flex;
+    justify-content: center;
+  }
+  .container {
+    max-width: 640px;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    align-items: center;
+  }
+  h1 {
+    font-size: 22px;
+    font-weight: 500;
+    margin: 0;
+    text-align: center;
+  }
+  .meta {
+    display: flex;
+    justify-content: space-between;
+    width: 100%;
+    font-size: 14px;
+    color: #5f5e5a;
+  }
+  .riddle {
+    background: #ffffff;
+    border: 1px solid #d3d1c7;
+    border-radius: 12px;
+    padding: 1rem 1.25rem;
+    font-size: 15px;
+    line-height: 1.7;
+    width: 100%;
+  }
+  .words-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 24px;
+    justify-content: center;
+    width: 100%;
+  }
+  .word-block {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    align-items: center;
+  }
+  .word-row {
+    display: flex;
+    gap: 5px;
+  }
+  .tile {
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid #d3d1c7;
+    border-radius: 4px;
+    font-size: 18px;
+    font-weight: 500;
+    text-transform: uppercase;
+    background: #ffffff;
+    color: #2c2c2a;
+  }
+  .tile.empty {
+    border-color: #e2e0d8;
+  }
+  .tile.correct {
+    background: #639922;
+    border-color: #639922;
+    color: #ffffff;
+  }
+  .tile.present {
+    background: #BA7517;
+    border-color: #BA7517;
+    color: #ffffff;
+  }
+  .tile.absent {
+    background: #888780;
+    border-color: #888780;
+    color: #ffffff;
+  }
+  .input-row {
+    display: flex;
+    gap: 8px;
+    width: 100%;
+  }
+  input[type="text"] {
+    flex: 1;
+    height: 40px;
+    border: 1px solid #b4b2a9;
+    border-radius: 8px;
+    padding: 0 12px;
+    font-size: 15px;
+    outline: none;
+  }
+  input[type="text"]:focus {
+    border-color: #378ADD;
+    box-shadow: 0 0 0 2px rgba(55, 138, 221, 0.2);
+  }
+  button {
+    height: 40px;
+    padding: 0 16px;
+    border: 1px solid #b4b2a9;
+    border-radius: 8px;
+    background: #ffffff;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.15s, transform 0.05s;
+  }
+  button:hover:not(:disabled) {
+    background: #f1efe8;
+  }
+  button:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+  button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .feedback {
+    font-size: 14px;
+    min-height: 20px;
+    text-align: center;
+  }
+  .feedback.correct { color: #3B6D11; }
+  .feedback.wrong { color: #A32D2D; }
+  .feedback.hint { color: #5f5e5a; }
+  .actions {
+    display: flex;
+    gap: 8px;
+  }
+  .legend {
+    display: flex;
+    gap: 16px;
+    font-size: 12px;
+    color: #5f5e5a;
+    align-items: center;
+  }
+  .legend-tile {
+    width: 16px;
+    height: 16px;
+    border-radius: 3px;
+    display: inline-block;
+    margin-right: 4px;
+    vertical-align: middle;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Chemistry Wordle</h1>
+  <div class="meta">
+    <div>Question <span id="qnum">1</span> of 9</div>
+    <div>Score: <span id="score">0</span></div>
+  </div>
+
+  <div class="riddle" id="riddle"></div>
+
+  <div class="legend">
+    <span><span class="legend-tile" style="background:#639922;"></span>Correct spot</span>
+    <span><span class="legend-tile" style="background:#BA7517;"></span>Wrong spot</span>
+    <span><span class="legend-tile" style="background:#888780;"></span>Not in word</span>
+  </div>
+
+  <div class="words-wrap" id="wordsWrap"></div>
+
+  <div class="input-row">
+    <input type="text" id="guessInput" placeholder="Type your guess..." autocomplete="off" />
+    <button id="submitBtn">Guess</button>
+  </div>
+
+  <div class="feedback" id="feedback"></div>
+
+  <div class="actions">
+    <button id="hintBtn">Hint</button>
+    <button id="revealBtn">Reveal answer</button>
+    <button id="nextBtn" disabled>Next question</button>
+  </div>
+</div>
+
+<script>
+const MAX_ATTEMPTS = 6;
+
+const questions = [
+  {
+    riddle: "I am a gas evolved at the anode during the industrial electrolysis of brine. I am highly reactive, turn moist starch-iodide paper blue-black, and react with dry slaked lime to create a popular laundry bleaching agent. Who am I?",
+    answer: "chlorine",
+    hint: "Atomic number 17, diatomic, greenish-yellow gas."
+  },
+  {
+    riddle: "I am a solid white mineral nitrate salt. When strongly heated in a dry test tube, I evolve oxygen and a choking brown nitrogen dioxide gas. I leave behind a metallic residue that exhibits a thermochromic shift: it looks yellow while hot but reverts to a clean white upon cooling down. Who am I?",
+    answer: "zinc nitrate",
+    hint: "The metal in this nitrate is also used to galvanize iron."
+  },
+  {
+    riddle: "I am an extremely diluted aqueous solution of a strong monobasic mineral acid. My analytical concentration is precisely 10^-8 M. If you naively compute my pH via basic base-10 log rules, you will get 8. However, water's auto-ionization product equilibrium constant (Kw = 10^-14) forces me to remain realistic. What is my true pH baseline value at 25°C?",
+    answer: "six nine eight",
+    hint: "It must stay just below 7 — write out '6.98' as words: six nine eight."
+  },
+  {
+    riddle: "I am an amphoteric oxide that refuses to dissolve in pure water. However, I show a dual personality: I dissolve smoothly in hydrochloric acid to yield a clear chloride salt, and I also dissolve in concentrated Sodium Hydroxide (NaOH) to construct a complex salt known as Sodium Aluminate. Who am I?",
+    answer: "aluminium oxide",
+    hint: "Its formula is Al2O3."
+  },
+  {
+    riddle: "I am a straight-chain hydrocarbon molecule. I house a total of exactly 13 covalent bonds within my entire molecular framework. I burn with a clean, non-sooty blue flame and favor substitution mechanics over addition because my carbon skeletal backbones are fully saturated. Who am I?",
+    answer: "butane",
+    hint: "It has 4 carbon atoms — common fuel in lighters."
+  },
+  {
+    riddle: "I am a vibrant blue crystalline salt. When heated over a dry burner flame, I lose my water of crystallization to transform into an unsightly anhydrous white powder. Adding a single droplet of water hydrates my crystal lattice and brings my bright blue configuration right back. Who am I?",
+    answer: "copper sulphate pentahydrate",
+    hint: "Formula CuSO4.5H2O — classic blue vitriol."
+  },
+  {
+    riddle: "I am a salt formed via a standard neutralization index. When dissolved in water, my anion undergoes conjugate base hydrolysis because I am constructed from a weak organic acid and a strong mineral base. This draws the overall equilibrium into a basic regime (pH > 7). Who am I?",
+    answer: "sodium acetate",
+    hint: "Formed from acetic acid and sodium hydroxide."
+  },
+  {
+    riddle: "I am a cyclic organic hydrocarbon compound containing exactly 6 carbon atoms and 12 hydrogen atoms inside a closed ring configuration. I possess zero double or triple bonds, meaning I am a saturated structural isomer of Hexene. Who am I?",
+    answer: "cyclohexane",
+    hint: "A ring shape of 6 carbons, fully saturated."
+  },
+  {
+    riddle: "I am a synthetic organic indicator. In a solution of concentrated Hydrochloric acid, I hide in plain sight, remaining completely colorless. But drop me into a basic beaker of Sodium Hydroxide, and my structure deprotonates to instantly blush into a brilliant, deep pink/magenta hue. Who am I?",
+    answer: "phenolphthalein",
+    hint: "Colorless in acid, pink in base — common titration indicator."
+  }
+];
+
+let current = 0;
+let score = 0;
+let attempts = 0;
+let solved = false;
+let failed = false;
+let answerWords = [];
+
+const riddleEl = document.getElementById('riddle');
+const inputEl = document.getElementById('guessInput');
+const submitBtn = document.getElementById('submitBtn');
+const hintBtn = document.getElementById('hintBtn');
+const revealBtn = document.getElementById('revealBtn');
+const nextBtn = document.getElementById('nextBtn');
+const feedbackEl = document.getElementById('feedback');
+const wordsWrap = document.getElementById('wordsWrap');
+const qnumEl = document.getElementById('qnum');
+const scoreEl = document.getElementById('score');
+
+function normalizeWord(s) {
+  return s.toLowerCase().replace(/[^a-z]/g, '');
+}
+
+function buildBoards() {
+  wordsWrap.innerHTML = '';
+  answerWords.forEach((word, wIdx) => {
+    const block = document.createElement('div');
+    block.className = 'word-block';
+    block.dataset.wordIdx = wIdx;
+    for (let r = 0; r < MAX_ATTEMPTS; r++) {
+      const row = document.createElement('div');
+      row.className = 'word-row';
+      row.dataset.row = r;
+      for (let c = 0; c < word.length; c++) {
+        const tile = document.createElement('div');
+        tile.className = 'tile empty';
+        row.appendChild(tile);
+      }
+      block.appendChild(row);
+    }
+    wordsWrap.appendChild(block);
+  });
+}
+
+function loadQuestion() {
+  const q = questions[current];
+  riddleEl.textContent = q.riddle;
+  qnumEl.textContent = current + 1;
+  feedbackEl.textContent = '';
+  feedbackEl.className = 'feedback';
+  inputEl.value = '';
+  inputEl.disabled = false;
+  submitBtn.disabled = false;
+  hintBtn.disabled = false;
+  revealBtn.disabled = false;
+  nextBtn.disabled = true;
+  attempts = 0;
+  solved = false;
+  failed = false;
+  answerWords = q.answer.split(' ').map(normalizeWord);
+  buildBoards();
+  inputEl.focus();
+}
+
+function evaluateWord(guessWord, answerWord) {
+  // returns array of statuses: 'correct' | 'present' | 'absent', same length as answerWord
+  const len = answerWord.length;
+  const result = new Array(len).fill('absent');
+  const answerChars = answerWord.split('');
+  const guessChars = guessWord.padEnd(len, ' ').slice(0, len).split('');
+
+  // first pass: correct positions
+  for (let i = 0; i < len; i++) {
+    if (guessChars[i] === answerChars[i]) {
+      result[i] = 'correct';
+      answerChars[i] = null;
+    }
+  }
+  // second pass: present (wrong position)
+  for (let i = 0; i < len; i++) {
+    if (result[i] === 'correct') continue;
+    const ch = guessChars[i];
+    if (ch === ' ') continue;
+    const idx = answerChars.indexOf(ch);
+    if (idx !== -1) {
+      result[i] = 'present';
+      answerChars[idx] = null;
+    }
+  }
+  return result;
+}
+
+function renderRow(wordIdx, rowIdx, guessWord, statuses) {
+  const block = wordsWrap.children[wordIdx];
+  const row = block.querySelector('.word-row[data-row="' + rowIdx + '"]');
+  const tiles = row.querySelectorAll('.tile');
+  for (let i = 0; i < tiles.length; i++) {
+    const ch = guessWord[i] || '';
+    tiles[i].textContent = ch;
+    tiles[i].classList.remove('empty');
+    tiles[i].classList.add(statuses[i]);
+  }
+}
+
+function checkAnswer() {
+  if (solved || failed) return;
+  const raw = inputEl.value.trim();
+  if (!raw) return;
+
+  const guessWords = raw.toLowerCase().split(/\s+/).map(normalizeWord);
+
+  // pad/truncate guess words to match number of answer words
+  const paddedGuess = [];
+  for (let i = 0; i < answerWords.length; i++) {
+    paddedGuess.push(guessWords[i] || '');
+  }
+
+  attempts++;
+
+  let allCorrect = true;
+  for (let i = 0; i < answerWords.length; i++) {
+    const statuses = evaluateWord(paddedGuess[i], answerWords[i]);
+    renderRow(i, attempts - 1, paddedGuess[i], statuses);
+    if (!statuses.every(s => s === 'correct') || paddedGuess[i].length !== answerWords[i].length) {
+      allCorrect = false;
+    }
+  }
+
+  if (allCorrect) {
+    solved = true;
+    const pts = Math.max(MAX_ATTEMPTS - (attempts - 1), 1);
+    score += pts;
+    scoreEl.textContent = score;
+    feedbackEl.textContent = 'Correct! (+' + pts + ' points)';
+    feedbackEl.className = 'feedback correct';
+    inputEl.disabled = true;
+    submitBtn.disabled = true;
+    hintBtn.disabled = true;
+    revealBtn.disabled = true;
+    nextBtn.disabled = (current === questions.length - 1);
+    if (current === questions.length - 1) {
+      feedbackEl.textContent += ' That was the last question — final score: ' + score + '/' + (questions.length * MAX_ATTEMPTS) + '.';
+    }
+  } else if (attempts >= MAX_ATTEMPTS) {
+    failed = true;
+    feedbackEl.textContent = 'Out of guesses. The answer was: ' + questions[current].answer + '.';
+    feedbackEl.className = 'feedback wrong';
+    inputEl.disabled = true;
+    submitBtn.disabled = true;
+    hintBtn.disabled = true;
+    revealBtn.disabled = true;
+    nextBtn.disabled = (current === questions.length - 1);
+  } else {
+    feedbackEl.textContent = 'Not quite — ' + (MAX_ATTEMPTS - attempts) + ' guesses left.';
+    feedbackEl.className = 'feedback wrong';
+  }
+
+  inputEl.value = '';
+  inputEl.focus();
+}
+
+submitBtn.addEventListener('click', checkAnswer);
+inputEl.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') checkAnswer();
+});
+
+hintBtn.addEventListener('click', () => {
+  feedbackEl.textContent = 'Hint: ' + questions[current].hint;
+  feedbackEl.className = 'feedback hint';
+});
+
+revealBtn.addEventListener('click', () => {
+  if (solved || failed) return;
+  failed = true;
+  feedbackEl.textContent = 'The answer was: ' + questions[current].answer + '.';
+  feedbackEl.className = 'feedback wrong';
+  inputEl.disabled = true;
+  submitBtn.disabled = true;
+  hintBtn.disabled = true;
+  revealBtn.disabled = true;
+  nextBtn.disabled = (current === questions.length - 1);
+});
+
+nextBtn.addEventListener('click', () => {
+  if (current < questions.length - 1) {
+    current++;
+    loadQuestion();
+  }
+});
+
+loadQuestion();
+</script>
+</body>
+</html>
